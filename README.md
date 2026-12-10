@@ -1,5 +1,7 @@
 # rubric-eval
 
+[![test](https://github.com/alidoganerr/rubric-eval/actions/workflows/test.yml/badge.svg)](https://github.com/alidoganerr/rubric-eval/actions/workflows/test.yml)
+
 Score model answers with a weighted yes/no checklist, and see how far two reviewers agree. One Python file, standard library only (3.9+).
 
 It's just a weighted checklist. You write a few checks per prompt, a reviewer marks each one passed or not, and the marks become a score between 0 and 1. The agreement part is there because a score from one reviewer is hard to trust until someone else has graded the same answers.
