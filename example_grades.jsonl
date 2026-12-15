@@ -14,3 +14,11 @@
 {"item": "email-summary", "criterion": "reason", "rater": "bob", "passed": true}
 {"item": "email-summary", "criterion": "action", "rater": "bob", "passed": true}
 {"item": "email-summary", "criterion": "one-sentence", "rater": "bob", "passed": true}
+{"item": "unit-conversion", "criterion": "speed", "rater": "carol", "passed": true}
+{"item": "unit-conversion", "criterion": "converts", "rater": "carol", "passed": false}
+{"item": "unit-conversion", "criterion": "unit", "rater": "carol", "passed": false}
+{"item": "unit-conversion", "criterion": "extra", "rater": "carol", "passed": true}
+{"item": "email-summary", "criterion": "date", "rater": "carol", "passed": true}
+{"item": "email-summary", "criterion": "reason", "rater": "carol", "passed": true}
+{"item": "email-summary", "criterion": "action", "rater": "carol", "passed": true}
+{"item": "email-summary", "criterion": "one-sentence", "rater": "carol", "passed": false}

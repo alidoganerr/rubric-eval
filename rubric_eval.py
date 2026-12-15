@@ -14,6 +14,7 @@ Commands:
     python rubric_eval.py check dataset.jsonl
     python rubric_eval.py score dataset.jsonl grades.jsonl
     python rubric_eval.py agree dataset.jsonl grades.jsonl alice bob
+    python rubric_eval.py agree dataset.jsonl grades.jsonl alice bob carol
 """
 import argparse
 import json
@@ -194,6 +195,45 @@ def agreement(grades, rater_a, rater_b):
     }
 
 
+def fleiss_kappa(rows):
+    """Fleiss' kappa for yes/no judgements, one row per judgement with every rater's answer.
+    None where it is undefined (no rows, or everyone always gives the same one answer)."""
+    if not rows:
+        return None
+    n = len(rows[0])
+    if n < 2 or any(len(row) != n for row in rows):
+        raise ValueError("every row needs the same number of answers, at least two")
+    passes = [sum(row) for row in rows]
+    # how often two raters picked at random agree on a judgement, averaged
+    observed = sum(p * (p - 1) + (n - p) * (n - p - 1) for p in passes) / (len(rows) * n * (n - 1))
+    rate = sum(passes) / (len(rows) * n)
+    expected = rate ** 2 + (1 - rate) ** 2
+    if expected == 1:
+        return None
+    return (observed - expected) / (1 - expected)
+
+
+def group_agreement(grades, raters):
+    if len(set(raters)) != len(raters):
+        raise DataError("each rater can only be named once")
+    for rater in raters:
+        if rater not in grades:
+            raise DataError(f"no grades from rater '{rater}'")
+    shared = sorted(set.intersection(*(set(grades[r]) for r in raters)))
+    rows = [[grades[r][k] for r in raters] for k in shared]
+    splits = []
+    for key, row in zip(shared, rows):
+        if len(set(row)) > 1:
+            splits.append((key, [r for r, x in zip(raters, row) if x], [r for r, x in zip(raters, row) if not x]))
+    return {
+        "shared": len(shared),
+        "unanimous": len(shared) - len(splits),
+        "percent": ((len(shared) - len(splits)) / len(shared)) if shared else None,
+        "kappa": fleiss_kappa(rows),
+        "splits": splits,
+    }
+
+
 def _fmt(value):
     return "n/a" if value is None else f"{value:.2f}"
 
@@ -205,11 +245,10 @@ def main(argv=None):
     s = sub.add_parser("score", help="score each rater's graded items")
     s.add_argument("dataset")
     s.add_argument("grades")
-    g = sub.add_parser("agree", help="compare two raters")
+    g = sub.add_parser("agree", help="compare two or more raters")
     g.add_argument("dataset")
     g.add_argument("grades")
-    g.add_argument("rater_a")
-    g.add_argument("rater_b")
+    g.add_argument("raters", nargs="+")
     args = parser.parse_args(argv)
 
     try:
@@ -226,10 +265,19 @@ def main(argv=None):
                     print(f"  {item_id}: {value:.2f}")
         elif args.command == "agree":
             grades = load_grades(args.grades, dataset)
-            r = agreement(grades, args.rater_a, args.rater_b)
-            print(f"{r['shared']} shared judgements, {r['agreed']} agreed ({_fmt(r['percent'])}), kappa {_fmt(r['kappa'])}")
-            for item, criterion in r["disagreements"]:
-                print(f"  differ: {item} / {criterion}")
+            if len(args.raters) < 2:
+                raise DataError("name at least two raters")
+            if len(args.raters) == 2:
+                r = agreement(grades, *args.raters)
+                print(f"{r['shared']} shared judgements, {r['agreed']} agreed ({_fmt(r['percent'])}), kappa {_fmt(r['kappa'])}")
+                for item, criterion in r["disagreements"]:
+                    print(f"  differ: {item} / {criterion}")
+            else:
+                r = group_agreement(grades, args.raters)
+                print(f"{r['shared']} judgements graded by all {len(args.raters)}, {r['unanimous']} unanimous "
+                      f"({_fmt(r['percent'])}), Fleiss' kappa {_fmt(r['kappa'])}")
+                for (item, criterion), yes, no in r["splits"]:
+                    print(f"  split: {item} / {criterion}: passed by {', '.join(yes)}; failed by {', '.join(no)}")
         return 0
     except (DataError, OSError, UnicodeError) as exc:
         print(f"error: {exc}", file=sys.stderr)

@@ -84,6 +84,30 @@ class Agreement(unittest.TestCase):
         self.assertEqual(result["agreed"], 7)
         self.assertEqual(result["disagreements"], [("unit-conversion", "unit")])
 
+    def test_fleiss_kappa(self):
+        # passes per judgement out of 3 raters: 3, 2, 0, 1
+        rows = [[True, True, True], [True, True, False], [False, False, False], [True, False, False]]
+        self.assertAlmostEqual(ev.fleiss_kappa(rows), 1 / 3)
+        self.assertAlmostEqual(ev.fleiss_kappa([[True] * 3, [False] * 3]), 1.0)
+        self.assertIsNone(ev.fleiss_kappa([]))
+        self.assertIsNone(ev.fleiss_kappa([[True] * 3, [True] * 3]))
+
+    def test_fleiss_needs_same_number_of_raters(self):
+        with self.assertRaises(ValueError):
+            ev.fleiss_kappa([[True, True, False], [True, False]])
+
+    def test_group_agreement(self):
+        dataset = ev.load_dataset("example_dataset.jsonl")
+        grades = ev.load_grades("example_grades.jsonl", dataset)
+        r = ev.group_agreement(grades, ["alice", "bob", "carol"])
+        self.assertEqual((r["shared"], r["unanimous"]), (8, 4))
+        self.assertEqual(r["splits"][0], (("email-summary", "one-sentence"), ["alice", "bob"], ["carol"]))
+        self.assertEqual(len(r["splits"]), 4)
+        with self.assertRaises(ev.DataError):
+            ev.group_agreement(grades, ["alice", "alice", "bob"])
+        with self.assertRaises(ev.DataError):
+            ev.group_agreement(grades, ["alice", "bob", "zed"])
+
 
 class Files(unittest.TestCase):
     def write(self, folder, name, text):
@@ -140,6 +164,8 @@ class Files(unittest.TestCase):
         self.assertEqual(ev.main(["agree", "example_dataset.jsonl", "example_grades.jsonl", "alice", "bob"]), 0)
         self.assertEqual(ev.main(["agree", "example_dataset.jsonl", "example_grades.jsonl", "alice", "zed"]), 1)
         self.assertEqual(ev.main(["agree", "example_dataset.jsonl", "example_grades.jsonl", "alice", "alice"]), 1)
+        self.assertEqual(ev.main(["agree", "example_dataset.jsonl", "example_grades.jsonl", "alice", "bob", "carol"]), 0)
+        self.assertEqual(ev.main(["agree", "example_dataset.jsonl", "example_grades.jsonl", "alice"]), 1)
         self.assertEqual(ev.main(["check", "missing.jsonl"]), 1)
 
 
